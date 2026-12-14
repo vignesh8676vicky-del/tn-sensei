@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#101827">
+<title>TN SENSI</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#131e30;--line:#26364d;--accent:#38d9a9;--muted:#a9b7ca}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#101d31,#080d17);font:16px system-ui,Arial;color:#f4f7fb}
+main{max-width:760px;margin:auto;padding:20px}.brand{font-size:30px;font-weight:900;letter-spacing:2px;color:var(--accent)}
+.sub{color:var(--muted);margin-top:2px}.card{background:#131e30;border:1px solid var(--line);border-radius:16px;padding:17px;margin:16px 0}
+h2{font-size:18px;margin:0 0 12px}label{display:block;color:#d9e3f0;margin:12px 0 6px}
+select,input[type=text]{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0b1423;color:white;font-size:16px}
+button{border:0;border-radius:11px;padding:12px 16px;font-weight:750;background:var(--accent);color:#06251c;font-size:15px;cursor:pointer}
+button.secondary{background:#26364d;color:#eef5ff}button:active{transform:scale(.99)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.stat{background:#0b1423;border-radius:12px;padding:12px}
+.stat b{display:block;font-size:25px;color:var(--accent)}.stat span{font-size:12px;color:var(--muted)}
+.row{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.sensi{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.sensi:last-child{border:0}.sensi strong{font-variant-numeric:tabular-nums;color:var(--accent)}
+small,.hint{color:var(--muted);line-height:1.45}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.notice{border-left:3px solid var(--accent);padding:10px 12px;background:#0b1423;color:#cbd8e8;border-radius:7px;font-size:13px}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:18px}
+@media(max-width:480px){main{padding:14px}.grid{grid-template-columns:1fr 1fr}.brand{font-size:26px}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="brand">TN SENSI</div><div class="sub">Device-aware Free Fire sensitivity companion</div></header>
+
+<section class="card">
+<h2>1. Device profile</h2>
+<label for="device">Device model</label>
+<select id="device">
+<option value="generic">Other / unknown Android</option>
+<option value="oneplus_nord_ce5">OnePlus Nord CE5 5G</option>
+<option value="samsung">Samsung Galaxy (other)</option>
+<option value="redmi">Redmi / Xiaomi (other)</option>
+<option value="realme">Realme (other)</option>
+<option value="iphone">iPhone (reference profile)</option>
+</select>
+<div class="grid">
+<div class="stat"><span>Detected screen</span><b id="screen">—</b></div>
+<div class="stat"><span>Detected refresh</span><b id="refresh">—</b></div>
+</div>
+<p class="hint">Screen dimensions are detected by the app. Refresh rate and touch response may need manual confirmation; the app cannot read every phone's true touch-sampling rate.</p>
+<label for="refreshChoice">Your display refresh rate</label>
+<select id="refreshChoice"><option value="60">60 Hz</option><option value="90">90 Hz</option><option value="120" selected>120 Hz</option><option value="144">144 Hz</option><option value="165">165 Hz</option></select>
+<label for="style">Drag style</label>
+<select id="style"><option value="balanced">Balanced</option><option value="fast">Fast drag</option><option value="controlled">Controlled / steady</option></select>
+<label for="aim">Current aim behaviour</label>
+<select id="aim"><option value="chest">Aim often stops around chest</option><option value="over">Aim goes above the target</option><option value="shaky">Aim feels shaky</option><option value="slow">Drag feels too slow</option></select>
+<button id="generate" style="width:100%;margin-top:14px">Generate my starting sensitivity</button>
+</section>
+
+<section class="card">
+<div class="row"><h2>2. Recommended settings</h2><small>Game settings only</small></div>
+<div id="results"><p class="hint">Choose your device profile and tap Generate.</p></div>
+<div class="actions">
+<button id="copy">Copy settings</button>
+<button class="secondary" id="reset">Reset</button>
+</div>
+<p id="copyStatus" class="hint" aria-live="polite"></p>
+</section>
+
+<section class="card">
+<h2>3. Calibration (AI-assisted adjustment)</h2>
+<p class="hint">Play a few training-ground tests, then choose what happened. This adjusts the next recommendation. It is an adaptive rules-based helper, not a trained machine-learning model.</p>
+<label for="feedback">After testing, what happened?</label>
+<select id="feedback">
+<option value="good">Aim felt controlled / improved</option>
+<option value="low">Aim still stops too low</option>
+<option value="high">Aim moves too high</option>
+<option value="shaky">Aim shakes / feels too sensitive</option>
+<option value="slow">Drag still feels slow</option>
+</select>
+<button id="calibrate" style="width:100%;margin-top:12px">Adjust my settings</button>
+<p id="calStatus" class="hint" aria-live="polite"></p>
+</section>
+
+<section class="card">
+<h2>About TN SENSI</h2>
+<div class="notice">TN SENSI only recommends values for you to enter manually in the game's own settings. It does not modify Free Fire, inject files, automate aiming, or guarantee headshots. Start with the generated values and change gradually.</div>
+</section>
+<footer>TN SENSI • Independent fan-made utility • Not affiliated with Garena</footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let current = null;
+
+function deviceFactor(){
+  const model = $('device').value;
+  // Conservative profile offsets are starting assumptions, not measured device benchmarks.
+  return ({oneplus_nord_ce5:3,samsung:0,redmi:1,realme:1,iphone:0,generic:0})[model] ?? 0;
+}
+function makeSettings(){
+  const refresh = Number($('refreshChoice').value);
+  const style = $('style').value;
+  const aim = $('aim').value;
+  const factor = deviceFactor();
+  let base = 165 + Math.round((refresh-60)/60*5) + factor;
+  if(style==='fast') base += 8;
+  if(style==='controlled') base -= 9;
+  if(aim==='chest') base += 8;
+  if(aim==='over') base -= 10;
+  if(aim==='shaky') base -= 12;
+  if(aim==='slow') base += 10;
+  const clamp = n => Math.max(80,Math.min(200,n));
+  return {
+    General:clamp(base),
+    'Red Dot':clamp(base-5),
+    '2x Scope':clamp(base-14),
+    '4x Scope':clamp(base-24),
+    'Sniper Scope':clamp(base-42),
+    'Free Look':clamp(base-8)
+  };
+}
+function render(){
+  if(!current) return;
+  $('results').innerHTML = Object.entries(current).map(([k,v]) =>
+    `<div class="sensi"><span>${k}</span><strong>${v}</strong></div>`).join('');
+}
+function generate(){current=makeSettings();render();$('copyStatus').textContent='Starting values generated. Test in Training Ground and calibrate.'}
+function adjust(feedback){
+  if(!current) generate();
+  const next={...current};
+  const shift = feedback==='low'||feedback==='slow' ? 5 : feedback==='high'||feedback==='shaky' ? -5 : 0;
+  if(feedback==='good') { $('calStatus').textContent='Great — keep these settings for another test before making more changes.'; return; }
+  next.General=Math.max(80,Math.min(200,next.General+shift));
+  next['Red Dot']=Math.max(80,Math.min(200,next['Red Dot']+shift));
+  if(feedback==='shaky'||feedback==='high'){
+    next['2x Scope']=Math.max(80,next['2x Scope']-2);
+    next['4x Scope']=Math.max(80,next['4x Scope']-2);
+  }
+  current=next;render();
+  $('calStatus').textContent='Adjusted slightly. Test again; avoid changing several settings at once.';
+}
+$('screen').textContent=`${window.screen.width}×${window.screen.height}`;
+$('refresh').textContent='Select below';
+$('refreshChoice').addEventListener('change',()=>{$('refresh').textContent=$('refreshChoice').value+' Hz';});
+$('generate').addEventListener('click',generate);
+$('calibrate').addEventListener('click',()=>adjust($('feedback').value));
+$('reset').addEventListener('click',()=>{current=null;$('results').innerHTML='<p class="hint">Choose your device profile and tap Generate.</p>';$('calStatus').textContent='';$('copyStatus').textContent='';});
+$('copy').addEventListener('click',async()=>{
+ if(!current){$('copyStatus').textContent='Generate settings first.';return;}
+ const text='TN SENSI\\n'+Object.entries(current).map(([k,v])=>`${k}: ${v}`).join('\\n');
+ try{await navigator.clipboard.writeText(text);$('copyStatus').textContent='Copied!';}
+ catch(e){$('copyStatus').textContent=text;}
+});
+$('refreshChoice').value='120';$('refresh').textContent='120 Hz';
+</script>
+</body>
+</html>
